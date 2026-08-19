@@ -4,7 +4,7 @@
   "private": true,
   "description": "Interface LocSpoof Pro. La CSP interdit tout CDN : les dépendances front sont copiées dans src/vendor/ au lieu d'être chargées à l'exécution.",
   "scripts": {
-    "vendor": "mkdir -p src/vendor && cp node_modules/maplibre-gl/dist/maplibre-gl.js node_modules/maplibre-gl/dist/maplibre-gl.css src/vendor/",
+    "vendor": "node tools/vendor.mjs",
     "postinstall": "npm run vendor"
   },
   "dependencies": {
