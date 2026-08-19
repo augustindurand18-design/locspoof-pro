@@ -542,17 +542,9 @@ def test_clear_returns_to_connected_not_idle(client: Client) -> None:
     assert status["device"] is not None
 
 
-@pytest.mark.skipif(
-    sys.platform not in ("darwin", "win32"),
-    reason="veille suspendue implémentée sur macOS et Windows uniquement",
-)
 def test_connecting_suspends_system_sleep(client: Client, server: RpcServer) -> None:
     """La veille de l'hôte coupe le lien (cause C2) : elle est suspendue tant que la
-    session vit, et rétablie dès qu'elle se ferme.
-
-    Vaut pour macOS et Windows, chacun avec son mécanisme — `caffeinate` d'un côté,
-    `SetThreadExecutionState` de l'autre. Le test observe le résultat, pas le moyen.
-    """
+    session vit, et rétablie dès qu'elle se ferme."""
     assert client.call("status")["result"]["keep_awake"] is False
 
     client.call("connect")
