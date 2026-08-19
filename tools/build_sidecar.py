@@ -15,6 +15,7 @@ variantes de chaque architecture. Ce script s'en charge.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import platform
 import shutil
@@ -67,9 +68,14 @@ def main() -> int:
         # défaut : sans cette option, le binaire se construit sans erreur puis meurt au
         # démarrage sur un `PackageNotFoundError`. Constaté, pas supposé.
         "--recursive-copy-metadata", "pymobiledevice3",
-        "--copy-metadata", "apple_compress",
         str(ENTRY),
     ]
+    # `apple_compress` est une dépendance propre à macOS : demander ses métadonnées sur un
+    # système où elle n'est pas installée fait échouer PyInstaller. On ne l'ajoute donc que
+    # si elle est réellement là.
+    if importlib.util.find_spec("apple_compress") is not None:
+        command[-1:-1] = ["--copy-metadata", "apple_compress"]
+
     print(" ".join(command))
     subprocess.run(command, check=True, cwd=ROOT)
 

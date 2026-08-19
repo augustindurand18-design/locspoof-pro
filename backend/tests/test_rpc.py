@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -23,6 +24,7 @@ from locspoof.rpc.protocol import (
     ProtocolError,
     decode_request,
 )
+from locspoof.rpc import transport
 from locspoof.rpc.server import RpcServer
 from locspoof.session import State
 
@@ -31,9 +33,9 @@ class Client:
     """Client JSON-RPC minimal, pour piloter le serveur depuis les tests."""
 
     def __init__(self, path: Path) -> None:
-        self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._socket.settimeout(5.0)
-        self._socket.connect(str(path))
+        # Passe par le transport plutôt que d'ouvrir un socket Unix en dur : c'est lui qui
+        # sait quel type de canal ouvrir, et qui présente le jeton là où il est exigé.
+        self._socket = transport.connect(path, timeout=10.0)
         self._stream = self._socket.makefile("rwb")
         self._next_id = 0
 
@@ -63,11 +65,16 @@ def short_socket_dir():
     Le `tmp_path` de pytest dépasse largement la limite de `sockaddr_un` (~104 octets),
     donc il ne peut pas héberger un socket Unix. Ce n'est pas propre aux tests : c'est la
     même limite système que celle vérifiée par `RpcServer.start`.
+
+    Sous Windows, le transport est un port TCP : la contrainte de longueur disparaît, et
+    `/tmp` n'existe pas. On y prend donc le dossier temporaire du système.
     """
     import shutil
+    import sys
     import tempfile
 
-    path = Path(tempfile.mkdtemp(prefix="lsp", dir="/tmp"))
+    base = None if sys.platform == "win32" else "/tmp"
+    path = Path(tempfile.mkdtemp(prefix="lsp", dir=base))
     try:
         yield path
     finally:
@@ -247,8 +254,13 @@ def test_device_errors_are_distinguishable_from_internal_errors(short_socket_dir
 # -- transport -------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="permissions POSIX ; Windows utilise un jeton")
 def test_socket_is_private_to_the_current_user(server: RpcServer) -> None:
-    """Ce socket pilote la position d'un appareil : personne d'autre n'y touche."""
+    """Ce socket pilote la position d'un appareil : personne d'autre n'y touche.
+
+    Sur Windows, la même frontière est assurée par un jeton lu depuis le profil
+    utilisateur — cf. `rpc/transport.py`.
+    """
     assert (server.socket_path.stat().st_mode & 0o777) == 0o600
 
 
@@ -280,11 +292,12 @@ def test_a_stale_socket_file_does_not_block_startup(short_socket_dir: Path, back
     server = RpcServer(backend_factory=lambda: backend, socket_path=path, store=store)
     server.start()
     try:
-        assert path.is_socket()
+        assert path.exists(), "le point d'entrée doit être recréé"
     finally:
         server.stop()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="limite propre à sockaddr_un")
 def test_an_overlong_socket_path_is_explained_not_crashed(backend: FakeBackend, store) -> None:
     """La limite de sockaddr_un frappe aussi les vrais utilisateurs (dossier profond)."""
     server = RpcServer(backend_factory=lambda: backend, socket_path=Path("/tmp") / ("x" * 120) / "s.sock", store=store)
