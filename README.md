@@ -20,8 +20,7 @@ uv sync
 ```
 
 **Windows** — l'exécutable est construit par l'intégration continue (`windows-app`) et
-publié en artefact. Le poste doit avoir **Apple Mobile Device Support**, installé avec
-iTunes.
+publié en artefact. Installation, prérequis et diagnostic : voir [WINDOWS.md](WINDOWS.md).
 
 ## Utiliser en ligne de commande
 
