@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Toute la logique métier, sans le moindre iPhone. C'est ce qui doit rester vert en
+  # permanence : si ce job casse, c'est une régression de notre code, pas d'iOS.
+  logic:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows est dans la matrice dès la Phase 0 : R3 le désigne comme le point le plus
+        # incertain du projet, et le découvrir en Phase 4 coûterait le calendrier.
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Tests hors appareil
+        run: uv run pytest -m "not device" -v
+      - name: Maintien de 8 h simulé (P1/P2 sur la logique de session)
+        run: uv run locspoof selftest --hold 8h
+
+  # Signal précoce sur la couche fragile, sans matériel : une nouvelle version de
+  # pymobiledevice3 qui déplace ou renomme ce dont dépend Pmd3Backend casse ici (§3.2).
+  protocol-surface:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - name: La couche protocole s'importe et se câble
+        run: |
+          uv run python -c "
+          from locspoof.protocol import Pmd3Backend, list_devices
+          from locspoof.backend import LocationBackend
+          from pymobiledevice3.remote.userspace_tunnel import UserspaceRsdTunnel
+          from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
+          from pymobiledevice3.services.mobile_image_mounter import PersonalizedImageMounter, auto_mount
+          assert isinstance(Pmd3Backend(), LocationBackend)
+          "
+
+  # Construit l'exécutable Windows. Aucune machine Windows n'est nécessaire de notre côté,
+  # et c'est aussi le seul test réel du portage : ce code compile ici, ou il ne compile pas.
+  windows-app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Dépendances Python
+        run: uv sync --frozen
+
+      - name: Serveur embarqué (sidecar)
+        run: uv run --with pyinstaller python tools/build_sidecar.py
+
+      - name: Dépendances front
+        run: npm install
+        working-directory: frontend
+
+      - name: Installeur Windows
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build --bundles nsis
+        working-directory: frontend/src-tauri
+
+      - name: Publier l'exécutable
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocSpoof-Pro-Windows
+          path: frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

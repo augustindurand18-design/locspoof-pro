@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Rust / Tauri
+frontend/target/
+frontend/node_modules/
+frontend/dist/
+
+# OS
+.DS_Store
+
+# Secrets / local config
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+
+# Local data (device pairing records, captured traces)
+data/local/
+*.local.yaml
+
+# Editors
+.vscode/
+.idea/
+
+# Corpus de traces GNSS de référence : ~12 Mo, régénérable par
+# `uv run python tools/fetch_osm_traces.py`, et sous licence ODbL (cf. R7) —
+# donc pas redistribué avec le dépôt.
+data/reference_traces/
+
+# Artefacts de construction de l'application
+build/
+frontend/src-tauri/binaries/
+
+# Intermédiaire consommé par `iconutil` pour produire icon.icns — les icônes finales,
+# elles, sont versionnées : ce sont des entrées du build Tauri, et les exiger
+# régénérées imposerait Pillow à toute personne qui compile.
+frontend/src-tauri/icons/icon.iconset/

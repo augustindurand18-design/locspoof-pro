@@ -1,0 +1,40 @@
+[project]
+name = "locspoof"
+version = "0.0.1"
+description = "LocSpoof Pro — simulation de localisation iOS via le canal développeur Apple"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+# D3.1 : pymobiledevice3 est pinné à une version EXACTE. Ne jamais élargir cette
+# contrainte sans repasser le banc de test Phase 0 (pairing → DDI → set_location → soak).
+dependencies = [
+    "pymobiledevice3==10.8.1",
+    "click>=8.1",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+locspoof = "locspoof.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/locspoof"]
+
+[tool.hatch.build.targets.wheel.sources]
+"backend" = ""
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+markers = [
+    "device: nécessite un iPhone physiquement connecté (exclu de la CI)",
+    "slow: dure plusieurs minutes (soak) — hors de la boucle de développement",
+    "corpus: nécessite data/reference_traces/ (non versionné, cf. tools/fetch_osm_traces.py)",
+]
+
+[tool.uv]
+package = true

@@ -1,0 +1,50 @@
+# Constantes cinématiques par profil de mouvement (cahier des charges §2.1).
+# Versionné indépendamment du binaire : un ajustement de ces valeurs ne redemande pas
+# de re-release ni de re-signature (§3.3, canal "règles + profils").
+walk:
+  v_cruise_mps: 1.4
+  v_max_mps: 2.2
+  a_max_mps2: 0.8
+  decel_max_mps2: 1.2
+  jerk_max_mps3: 0.9
+  turn_radius_min_m: 0.5
+  a_lat_max_mps2: 1.5
+  micro_pauses: true
+  road_snapping: true
+
+bike:
+  v_cruise_mps: 5.5
+  v_max_mps: 11
+  a_max_mps2: 1.2
+  decel_max_mps2: 2.5
+  jerk_max_mps3: 1.5
+  turn_radius_min_m: 2
+  a_lat_max_mps2: 1.5
+  micro_pauses: true
+  road_snapping: true
+
+car:
+  v_cruise_mps: 13.9
+  v_max_mps: 36
+  a_max_mps2: 2.5
+  decel_max_mps2: 4.5
+  jerk_max_mps3: 3.0
+  turn_radius_min_m: 8
+  a_lat_max_mps2: 3.0
+  micro_pauses: false
+  road_snapping: true
+
+boat:
+  v_cruise_mps: 4.0
+  v_max_mps: 12
+  a_max_mps2: 0.5
+  decel_max_mps2: 0.6
+  jerk_max_mps3: 0.4
+  turn_radius_min_m: 15
+  # Non documenté au §2.1 (seuls marche/vélo=1.5 et voiture=3.0 y figurent). Fixé à 0.4 par
+  # cohérence avec le a_max très bas du profil et son grand rayon de virage minimal — une
+  # coque dérive en virage, elle ne "prend" pas un virage comme un véhicule à roues.
+  # Ajustable sans impact d'architecture si les tests P3 le montrent trop strict/laxiste.
+  a_lat_max_mps2: 0.4
+  micro_pauses: false
+  road_snapping: false

@@ -1,0 +1,71 @@
+# Valhalla (itinéraires) + Nominatim (géocodage), auto-hébergés.
+#
+#   cd deploy && docker compose up -d
+#
+# Par défaut : extrait régional (Île-de-France, ~80 Mo) — prêt en quelques minutes sur une
+# machine de développement ordinaire. Changer de zone se fait par variables d'environnement,
+# sans toucher à ce fichier :
+#
+#   PBF_URL=https://download.geofabrik.de/europe/france-latest.osm.pbf \
+#   REGION=france docker compose up -d
+#
+# ATTENTION : ce fichier vise le DÉVELOPPEMENT et la recette. Il ne passe pas tel quel à
+# l'échelle planétaire — voir deploy/README.md, section « Passage à l'échelle commerciale »,
+# avant de bâtir un modèle économique dessus.
+
+name: locspoof-routing
+
+services:
+  valhalla:
+    # Version épinglée, comme pymobiledevice3 (D3.1) : on ne subit pas un `latest` qui
+    # change un jour de démonstration client.
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1
+    container_name: locspoof-valhalla
+    ports:
+      - "8002:8002"
+    volumes:
+      - valhalla-tiles:/custom_files
+    environment:
+      tile_urls: ${PBF_URL:-https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf}
+      # Construit les tuiles au premier démarrage, puis les réutilise. Le premier
+      # lancement est long (téléchargement + construction du graphe) ; les suivants sont
+      # immédiats.
+      build_tar: "True"
+      serve_tiles: "True"
+      force_rebuild: "False"
+    healthcheck:
+      # /status répond dès que les tuiles sont servies — c'est ce qui distingue
+      # « conteneur démarré » de « service réellement prêt », les deux étant séparés par
+      # de longues minutes au premier lancement.
+      test: ["CMD", "curl", "-fsS", "http://localhost:8002/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 60
+      start_period: 10m
+    restart: unless-stopped
+
+  nominatim:
+    image: mediagis/nominatim:5.3
+    container_name: locspoof-nominatim
+    ports:
+      - "8080:8080"
+    volumes:
+      - nominatim-data:/var/lib/postgresql/16/main
+    environment:
+      PBF_URL: ${PBF_URL:-https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf}
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:-locspoof-dev-only}
+      IMPORT_STYLE: address
+      # `address` plutôt que `full` : on ne géocode que des adresses, pas des points
+      # d'intérêt. Import nettement plus rapide et base bien plus petite.
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 60
+      start_period: 15m
+    restart: unless-stopped
+
+volumes:
+  valhalla-tiles:
+  nominatim-data:

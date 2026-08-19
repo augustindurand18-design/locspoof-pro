@@ -1,0 +1,500 @@
+/* Système de design LocSpoof Pro.
+ *
+ * Porté depuis la maquette Claude Design (« LocSpoof Pro.dc.html »). Couleurs en oklch :
+ * les variations de luminosité y restent perceptuellement régulières, ce qui permet de
+ * décliner un thème clair en ne changeant que les tokens, sans retoucher un seul composant.
+ */
+
+:root {
+  --bg: oklch(0.165 0.006 265);
+  --surface: oklch(0.205 0.006 265);
+  --surface-2: oklch(0.245 0.007 265);
+  --line: oklch(0.31 0.008 265);
+  --text: oklch(0.97 0.003 265);
+  --text-2: oklch(0.97 0.003 265 / 0.62);
+  --text-3: oklch(0.97 0.003 265 / 0.40);
+  --accent: oklch(0.72 0.135 250);
+  --accent-ink: oklch(0.18 0.03 250);
+  --ok: oklch(0.74 0.14 152);
+  --bad: oklch(0.66 0.19 25);
+  --warn: oklch(0.80 0.13 85);
+
+  --r-1: 4px; --r-2: 8px; --r-3: 12px; --r-4: 16px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --t-11: 11px; --t-12: 12px; --t-13: 13px; --t-15: 15px; --t-24: 24px;
+
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --dur: 170ms;
+}
+
+[data-theme="light"] {
+  --bg: oklch(0.975 0.003 265);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.955 0.004 265);
+  --line: oklch(0.88 0.006 265);
+  --text: oklch(0.24 0.008 265);
+  --text-2: oklch(0.24 0.008 265 / 0.66);
+  --text-3: oklch(0.24 0.008 265 / 0.42);
+  --accent: oklch(0.55 0.15 250);
+  --accent-ink: oklch(0.99 0 0);
+  --ok: oklch(0.56 0.14 152);
+  --bad: oklch(0.55 0.19 25);
+  --warn: oklch(0.62 0.13 85);
+}
+
+* { box-sizing: border-box; }
+
+/* L'attribut `hidden` doit toujours l'emporter.
+ *
+ * Son `display:none` vient de la feuille de style du navigateur, la moins prioritaire de
+ * toutes : n'importe quelle règle `display:flex/grid` d'une classe la neutralise
+ * silencieusement. Constaté ici sur quatre éléments à la fois — overlay, toast, guide
+ * d'appareil, progression de trajet — tous affichés en permanence, l'overlay voilant la
+ * carte au point de la faire croire cassée. Le symptôme ne ressemble pas à sa cause,
+ * d'où cette règle unique plutôt qu'un correctif par composant. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 var(--sans);
+}
+
+/* -- panneau ------------------------------------------------------------------------ */
+
+#panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: var(--s-5) var(--s-5) var(--s-4);
+}
+.brand h1 { margin: 0; font-size: var(--t-15); font-weight: 620; letter-spacing: -0.01em; }
+.brand .version { font-family: var(--mono); font-size: var(--t-11); color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+#panel .scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--s-5) var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.block { display: flex; flex-direction: column; gap: var(--s-3); }
+.label { font-size: var(--t-11); text-transform: uppercase; letter-spacing: 0.09em; color: var(--text-3); }
+
+/* -- contrôles ---------------------------------------------------------------------- */
+
+input, button, select { font: inherit; color: inherit; }
+
+/* Retour d'appui, commun à tous les boutons.
+ *
+ * Déclaré une fois ici plutôt que par composant : un enfoncement qui diffère d'un bouton à
+ * l'autre se remarque plus qu'il ne rassure. Le transform est neutre par défaut pour que
+ * seul l'état actif ait à le redéfinir.
+ *
+ * Deux durées différentes, et c'est ce qui fait l'essentiel de la sensation : l'enfoncement
+ * est quasi immédiat — un retour d'appui en retard donne l'impression d'une interface
+ * lente — tandis que le relâchement se détend plus doucement.
+ */
+button {
+  transform: scale(1);
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), filter 130ms ease-out;
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+  filter: brightness(0.94);
+  transition-duration: 45ms;
+}
+
+/* Le clavier doit voir ce que la souris voit. */
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* L'appui reste perceptible sans mouvement : le retour d'information ne doit pas
+     disparaître avec l'animation, seulement changer de forme. */
+  button { transition: filter 100ms ease-out; }
+  button:not(:disabled):active { transform: none; filter: brightness(0.9); }
+}
+
+input[type="text"], input[type="search"], input[type="number"] {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  padding: 9px 11px;
+  color: var(--text);
+  outline: none;
+  transition: border-color var(--dur);
+}
+input:focus { border-color: var(--accent); }
+input.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+input.invalid { border-color: var(--bad); }
+
+.segmented {
+  display: grid;
+  gap: 2px;
+  background: var(--surface-2);
+  padding: 2px;
+  border-radius: var(--r-2);
+}
+.segmented.of-2 { grid-template-columns: repeat(2, 1fr); }
+.segmented.of-3 { grid-template-columns: repeat(3, 1fr); }
+.segmented.of-4 { grid-template-columns: repeat(4, 1fr); }
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--t-12);
+  padding: 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur), transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 560; }
+
+/* Variante compacte, pour tenir dans une ligne de définition. */
+.segmented.inline { display: inline-grid; min-width: 96px; }
+.segmented.inline button { font-family: var(--mono); padding: 4px 10px; }
+
+.primary, .secondary, .ghost {
+  border-radius: var(--r-2);
+  padding: 9px 12px;
+  font-size: var(--t-13);
+  cursor: pointer;
+  transition: opacity var(--dur), color var(--dur), background var(--dur),
+              transform 130ms cubic-bezier(0.22, 1, 0.36, 1), filter 130ms ease-out;
+}
+.primary { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 560; }
+.primary:hover:not(:disabled) { opacity: 0.86; }
+.secondary { border: 1px solid var(--line); background: transparent; color: var(--text-2); }
+.secondary:hover:not(:disabled) { color: var(--text); }
+.ghost { border: 0; background: transparent; color: var(--text-3); font-size: var(--t-11); padding: 3px 7px; }
+.ghost[aria-pressed="true"], .ghost:hover { color: var(--text); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.row { display: flex; gap: var(--s-2); }
+.row > .grow { flex: 1; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+label.field { display: flex; flex-direction: column; gap: 5px; }
+label.field span { font-size: var(--t-11); color: var(--text-3); }
+
+.theme-toggle { margin-left: auto; display: flex; gap: 2px; background: var(--surface-2); border-radius: var(--r-1); padding: 2px; }
+
+input[type="range"] { width: 100%; accent-color: var(--accent); background: transparent; padding: 0; border: 0; }
+
+/* -- appareil ------------------------------------------------------------------------ */
+
+.device-card {
+  background: var(--surface-2);
+  border-radius: var(--r-3);
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.device-head { display: flex; align-items: center; gap: var(--s-3); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+.device-name { font-size: var(--t-13); font-weight: 560; }
+.device-os { margin-left: auto; font-family: var(--mono); font-size: var(--t-11); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.device-hint { font-size: var(--t-12); color: var(--text-2); line-height: 1.5; text-wrap: pretty; }
+.device-guide { display: flex; flex-direction: column; gap: 6px; }
+.device-guide .steps { font-family: var(--mono); font-size: var(--t-11); color: var(--text-2); line-height: 1.7; }
+
+/* -- santé de session ---------------------------------------------------------------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: var(--t-11);
+  font-weight: 560;
+  color: var(--text-3);
+  background: color-mix(in oklch, var(--text-3) 16%, transparent);
+}
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.chip.ok { color: var(--ok); background: color-mix(in oklch, var(--ok) 16%, transparent); }
+.chip.warn { color: var(--warn); background: color-mix(in oklch, var(--warn) 16%, transparent); }
+.chip.bad { color: var(--bad); background: color-mix(in oklch, var(--bad) 16%, transparent); }
+
+dl { margin: 0; display: flex; flex-direction: column; gap: 9px; }
+.dl-row { display: flex; align-items: baseline; gap: var(--s-3); }
+.dl-row dt { font-size: var(--t-12); color: var(--text-2); }
+.dl-row .leader { flex: 1; height: 1px; background: var(--line); opacity: 0.5; }
+.dl-row dd { margin: 0; font-family: var(--mono); font-size: var(--t-13); font-variant-numeric: tabular-nums; }
+
+.hint { margin: 0; font-size: var(--t-11); color: var(--text-3); }
+
+/* -- carte --------------------------------------------------------------------------- */
+
+main { position: relative; overflow: hidden; }
+#map { position: absolute; inset: 0; }
+
+.readouts {
+  position: absolute;
+  top: var(--s-5);
+  right: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: flex-end;
+  z-index: 5;
+  pointer-events: none;
+}
+.readout {
+  background: var(--surface);
+  border-radius: var(--r-2);
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: var(--t-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  display: flex;
+  gap: var(--s-4);
+}
+.readout .dim { color: var(--text-3); }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--bg) 72%, transparent);
+  backdrop-filter: blur(2px);
+}
+.overlay-inner {
+  width: 520px;
+  max-width: 80%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  animation: lsp-in var(--dur) ease-out;
+}
+.overlay-title { font-size: var(--t-24); font-weight: 600; letter-spacing: -0.015em; }
+.overlay-body { font-size: var(--t-15); color: var(--text-2); line-height: 1.6; text-wrap: pretty; }
+.overlay-meta { font-family: var(--mono); font-size: var(--t-12); color: var(--text-3); white-space: pre-line; }
+.overlay-inner button { align-self: center; }
+
+.toast {
+  position: absolute;
+  left: var(--s-5);
+  bottom: var(--s-5);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  background: var(--surface);
+  border-radius: var(--r-3);
+  padding: 12px 16px;
+  max-width: 520px;
+  animation: lsp-in var(--dur) ease-out;
+  white-space: pre-line;
+}
+.toast::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.toast.ok::before { background: var(--ok); }
+.toast.error::before { background: var(--bad); }
+.toast .meta { font-family: var(--mono); font-size: var(--t-12); color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+@keyframes lsp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lsp-pulse { 0% { opacity: 0.55; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
+
+/* Marqueur : disque plein cerclé du fond, halo pulsant. Reprend la maquette plutôt que
+   l'épingle par défaut de MapLibre, qui jurerait avec le reste. */
+.lsp-marker { position: relative; width: 16px; height: 16px; }
+.lsp-marker .core { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg); }
+.lsp-marker .halo { position: absolute; inset: -16px; border-radius: 50%; background: var(--accent); animation: lsp-pulse 1.8s ease-out infinite; }
+
+.maplibregl-ctrl-group { background: var(--surface) !important; border-radius: var(--r-2) !important; }
+.maplibregl-ctrl-group button { background: transparent !important; }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* Lien réellement emprunté par la session en cours — à distinguer de la préférence, qui
+   n'est qu'un souhait tant qu'on n'est pas connecté. */
+.link-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: var(--r-1);
+  background: color-mix(in oklch, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.link-badge.wireless { background: color-mix(in oklch, var(--ok) 18%, transparent); color: var(--ok); }
+
+/* Joystick analogique : un palet qu'on tire vers la direction voulue. L'inclinaison
+   dose la vitesse, comme sur une manette — d'où le rendu circulaire plutôt qu'un pavé
+   directionnel, qui ne saurait exprimer qu'une direction. */
+.joypad {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 190px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  touch-action: none;          /* sinon le geste devient un défilement de la page */
+  cursor: grab;
+  user-select: none;
+}
+.joypad.active { cursor: grabbing; }
+/* Le palet se tire, il ne s'enfonce pas : l'animation d'appui commune y serait un
+   contresens, et lutterait avec le suivi du curseur. */
+.joypad:active { transform: none; filter: none; }
+.joypad.disabled { opacity: 0.45; cursor: not-allowed; }
+
+.joypad-ring {
+  position: absolute; inset: 22%;
+  border-radius: 50%;
+  border: 1px dashed var(--line);
+}
+.joypad-cross {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(to right, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  opacity: 0.5;
+  border-radius: 50%;
+}
+.joypad-knob {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 34%; height: 34%;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--surface);
+  transform: translate(-50%, -50%);
+  /* Retour au centre animé au relâchement seulement : pendant le geste, la transition
+     ferait traîner le palet derrière le curseur. */
+  transition: transform var(--dur) ease-out;
+  pointer-events: none;
+}
+.joypad.active .joypad-knob { transition: none; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips:empty::before { content: "Aucun favori"; font-size: var(--t-11); color: var(--text-3); }
+.fav {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 6px 4px 10px; font-size: var(--t-12);
+  background: transparent; color: var(--text-2); cursor: pointer;
+  transition: border-color var(--dur), color var(--dur),
+              transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fav:hover { border-color: var(--accent); color: var(--text); }
+.fav .remove {
+  border: 0; background: transparent; color: var(--text-3);
+  font-size: var(--t-13); line-height: 1; padding: 0 2px; cursor: pointer;
+}
+.fav .remove:hover { color: var(--bad); }
+
+#history { max-height: 190px; overflow-y: auto; }
+#history:empty::before { content: "Aucune session enregistrée"; font-size: var(--t-11); color: var(--text-3); }
+#history .dl-row dt { font-family: var(--mono); font-size: var(--t-11); }
+
+
+/* Commandes flottantes sur la carte, côté opposé aux lectures de coordonnées. */
+.map-controls {
+  position: absolute;
+  top: var(--s-5);
+  left: var(--s-5);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.map-button {
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: color var(--dur), background var(--dur), border-color var(--dur),
+              transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.map-button:hover { color: var(--text); }
+.map-button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* État de simulation, montré à part de l'action.
+   Deux boutons aux libellés figés ne disaient pas si la simulation tournait ; l'état se lit
+   maintenant d'un coup d'œil, et le bouton ne porte plus qu'une seule intention. */
+.sim-state {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 9px 12px;
+  border-radius: var(--r-2);
+  background: var(--surface-2);
+  font-size: var(--t-13);
+  color: var(--text-2);
+}
+.sim-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-3);
+  flex: none;
+}
+.sim-state.live { color: var(--text); }
+.sim-state.live .sim-dot {
+  background: var(--ok);
+  /* Le halo pulsant distingue « en cours » d'un simple état coloré, sans texte en plus. */
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--ok) 70%, transparent);
+  animation: sim-pulse 1.8s ease-out infinite;
+}
+.sim-state.warn .sim-dot { background: var(--warn); }
+
+@keyframes sim-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--ok) 70%, transparent); }
+  100% { box-shadow: 0 0 0 9px transparent; }
+}
+
+.primary.stop {
+  background: transparent;
+  border: 1px solid var(--bad);
+  color: var(--bad);
+}
+.primary.stop:hover:not(:disabled) { background: color-mix(in oklch, var(--bad) 12%, transparent); opacity: 1; }
+
+/* Étapes à suivre, dans le corps de l'écran et non en note de bas de page.
+   Elles étaient rendues avec le style « meta » — petit, grisé, monospace — c'est-à-dire
+   traitées comme un détail technique alors que c'est l'action attendue de l'utilisateur. */
+.overlay-steps {
+  margin: 0;
+  padding: 0 0 0 1.4em;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--t-15);
+  color: var(--text);
+  line-height: 1.5;
+}
+.overlay-steps li::marker { color: var(--accent); font-weight: 600; }
+.overlay-steps .aside { display: block; font-size: var(--t-12); color: var(--text-2); margin-top: 2px; }

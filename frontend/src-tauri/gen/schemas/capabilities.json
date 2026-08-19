@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Permissions minimales : exécuter le serveur embarqué, rien d'autre.","local":true,"windows":["main"],"permissions":["core:default","shell:allow-execute"]}}

@@ -1,0 +1,7 @@
+node_modules/
+src-tauri/target/
+
+# Copié depuis node_modules par `npm install` (script `vendor`) : artefact généré,
+# reproductible à l'identique via package-lock.json. Pas versionné, mais indispensable au
+# build — d'où le postinstall, pour qu'un `npm install` suffise.
+src/vendor/
